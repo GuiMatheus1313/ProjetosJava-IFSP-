@@ -1,0 +1,137 @@
+
+//Configurando variáveis para o motor
+import com.ProjetoAutismIA.fact.Participant; //Para o Session o Fact
+global com.ProjetoAutismIA.busiObject.Rate rate; //
+global com.ProjetoAutismIA.busiObject.RateParameters config;
+
+//Programando o dialeto para tradução
+dialect "mvel"
+
+// -----------------------------------------------------------
+// 1) REGRAS DE REPROVAÇÃO IMEDIATA (alta prioridade)
+// -----------------------------------------------------------
+
+rule "Reprovado - Idade inferior a 18"
+salience 100
+no-loop true
+when
+    Participant(age < config.minAge)
+then
+    rate.setCreditStatus("Reprovado - Menor de idade");
+    rate.setCreditRate(0);
+    drools.halt()
+end
+
+rule "Reprovado - Salário insuficiente"
+salience 90
+no-loop true
+when
+    Participant(annualSalary < config.minSalary)
+then
+    rate.setCreditStatus("Reprovado - Salario muito baixo");
+    rate.setCreditRate(0);
+    drools.halt()
+end
+
+rule "Reprovado - Dívida muito alta em relação à renda"
+when
+    Participant(existingDebt > (annualSalary * config.getMaxDebtPercentage()))
+then
+    rate.setCreditStatus("Reprovado - Endividamento superior a 40% da renda");
+    rate.setCreditRate(0);
+    drools.halt()
+end
+
+rule "Reprovado - Empréstimo maior que o permitido"
+when
+    Participant(loanAmount > (2 * annualSalary))
+then
+    rate.setCreditStatus("Reprovado - Valor do emprestimo muito alto para a renda");
+    rate.setCreditRate(0);
+    drools.halt()
+end
+
+// -----------------------------------------------------------
+// 2) REGRAS BASEADAS NO SCORE DE CRÉDITO
+// -----------------------------------------------------------
+
+rule "Reprovado - Score menor que 550"
+when
+    Participant(creditScore < 550,
+                annualSalary >= config.minSalary)
+then
+    rate.setCreditStatus("Reprovado - Score baixo (<550)");
+    rate.setCreditRate(0);
+end
+
+rule "Aprovado - Score entre 550 e 649"
+when
+    p : Participant(creditScore >= config.getMinScore && creditScore < 650,
+                annualSalary >= config.getMinSalary())
+then
+    rate.setCreditStatus("Aprovado");
+    rate.setCreditRate(p.getAnnualSalary()*0.20);
+end
+
+rule "Aprovado - Score entre 650 e 749"
+when
+    p : Participant(creditScore >= 650 && creditScore < 750,
+                annualSalary >= config.getMinSalary())
+then
+    rate.setCreditStatus("Aprovado");
+    rate.setCreditRate(p.getAnnualSalary()*0.35);
+end
+
+rule "Aprovado - Score 750+"
+salience 0
+no-loop true
+when
+    p : Participant(creditScore >= 750,
+                annualSalary >= config.getMinSalary())
+then
+    rate.setCreditStatus("Aprovado");
+    rate.setCreditRate(p.getAnnualSalary()*0.50);
+end
+
+// -----------------------------------------------------------
+// 3) REGRAS OPCIONAIS (opcionais, mas úteis)
+// -----------------------------------------------------------
+
+rule "Bonus por ser cliente antigo"
+when
+    Participant(customerMoreThan2Years == true)
+then
+    rate.setCreditRate(rate.getCreditRate() * 1.25);
+end
+
+rule "Melhor taxa para cliente com crédito anteriormente aprovado"
+when
+    Participant(priorApprovedCredit == true)
+then
+    rate.setCreditRate(rate.getCreditRate() * 1.05);
+end
+
+// -----------------------------------------------------------
+// 4) AJUSTES BASEADOS NA IDADE
+// -----------------------------------------------------------
+
+// 18 a 25 anos → aumenta o limite em 20%
+rule "Bonus idade 18-25"
+salience -5
+when
+    p : Participant(age >= 18 && age <= 25)
+then
+    rate.setCreditRate(rate.getCreditRate() * 1.20);
+end
+
+// 32 a 55 anos → mantém o limite
+
+// Acima de 55 → reduz limite para 10%
+rule "Redução idade acima de 55"
+salience -5
+when
+    p : Participant(age > 55)
+    eval(rate.getCreditRate() > 0)   // só aplica se já foi aprovado
+then
+    rate.setCreditRate(rate.getCreditRate() * 0.90);
+end

@@ -1,0 +1,12 @@
+{
+  "runtime":{
+    "majorVersion": "8"
+  },
+  "command": "java -jar SpringRest-0.0.2-SNAPSHOT.jar",
+  "release": {
+    "build": "2025",
+    "commit": "oracle SSH tunnel example",
+    "version": "0.0.2-SNAPSHOT"
+  },
+  "notes": "REST Spring Boot 2 app Oracle Cloud"
+}
